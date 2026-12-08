@@ -1,4 +1,4 @@
-# Dormlight (working name)
+# Second Home
 
 A once-a-day photo app for college students and their families.
 

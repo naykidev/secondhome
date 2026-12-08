@@ -32,7 +32,7 @@ export default function SignIn() {
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.wrap}>
         <View style={styles.hero}>
-          <Text style={styles.logo}>💡</Text>
+          <Text style={styles.logo}>🏠</Text>
           <Heading>{APP_NAME}</Heading>
           <Muted style={{ textAlign: 'center', marginTop: 8 }}>
             One photo a day, at the same moment, between college and home.

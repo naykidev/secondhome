@@ -1,4 +1,4 @@
-export const APP_NAME = 'Dormlight';
+export const APP_NAME = 'Second Home';
 
 export const colors = {
   bg: '#FFF8EF',

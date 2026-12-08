@@ -1,4 +1,4 @@
--- Dormlight schema
+-- Second Home schema
 -- One circle per student. A parent can belong to many circles (one per kid).
 -- A post is made once per user per day and is visible in every circle the author is in,
 -- but only to members who have posted their own photo for that day.

@@ -1,14 +1,14 @@
 {
   "expo": {
-    "name": "Dormlight",
-    "slug": "dormlight",
+    "name": "Second Home",
+    "slug": "secondhome",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.dormlight.app"
+      "bundleIdentifier": "com.secondhome.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.dormlight.app"
+      "package": "com.secondhome.app"
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -35,7 +35,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Dormlight uses your camera to take your daily front-and-back photo.",
+          "cameraPermission": "Second Home uses your camera to take your daily front-and-back photo.",
           "recordAudioAndroid": false
         }
       ],
@@ -46,6 +46,6 @@
         }
       ]
     ],
-    "scheme": "dormlight"
+    "scheme": "secondhome"
   }
 }
