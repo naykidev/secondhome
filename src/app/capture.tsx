@@ -5,8 +5,10 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { imageSource } from '@/components/PostCard';
 import { Button, Muted } from '@/components/ui';
-import { postMoment } from '@/lib/api';
+import { DEMO_PHOTOS, postMoment } from '@/lib/api';
+import { isDemo } from '@/lib/supabase';
 import { colors, radius } from '@/lib/theme';
 
 type Stage = 'back' | 'front' | 'review';
@@ -19,8 +21,8 @@ export default function Capture() {
   const [facing, setFacing] = useState<CameraType>('back');
   const [ready, setReady] = useState(false);
   const [stage, setStage] = useState<Stage>('back');
-  const [backUri, setBackUri] = useState<string | null>(null);
-  const [frontUri, setFrontUri] = useState<string | null>(null);
+  const [backUri, setBackUri] = useState<string | number | null>(null);
+  const [frontUri, setFrontUri] = useState<string | number | null>(null);
   const [caption, setCaption] = useState('');
   const [posting, setPosting] = useState(false);
   const [swap, setSwap] = useState(false);
@@ -39,8 +41,18 @@ export default function Capture() {
     return () => clearTimeout(t);
   }, [stage, ready]);
 
+  function useSamplePhotos() {
+    setBackUri(DEMO_PHOTOS.back);
+    setFrontUri(DEMO_PHOTOS.front);
+    setStage('review');
+  }
+
+  const demoButton = isDemo ? (
+    <Button title="Use sample photos (demo)" variant="ghost" onPress={useSamplePhotos} style={styles.demoBtn} />
+  ) : null;
+
   if (!permission) return <View style={styles.black} />;
-  if (!permission.granted) {
+  if (!permission.granted && stage !== 'review') {
     return (
       <SafeAreaView style={[styles.black, styles.center]}>
         <Text style={styles.whiteTitle}>Camera access needed</Text>
@@ -49,6 +61,7 @@ export default function Capture() {
         </Muted>
         <Button title="Allow camera" onPress={requestPermission} />
         <Button title="Not now" variant="ghost" onPress={() => router.back()} style={{ marginTop: 10 }} />
+        {demoButton}
       </SafeAreaView>
     );
   }
@@ -91,9 +104,9 @@ export default function Capture() {
       <SafeAreaView style={styles.black}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={styles.frame}>
-            <Image source={{ uri: big }} style={StyleSheet.absoluteFill} contentFit="cover" />
+            <Image source={imageSource(big)} style={StyleSheet.absoluteFill} contentFit="cover" />
             <Pressable onPress={() => setSwap((s) => !s)} style={styles.inset}>
-              <Image source={{ uri: small }} style={StyleSheet.absoluteFill} contentFit="cover" />
+              <Image source={imageSource(small)} style={StyleSheet.absoluteFill} contentFit="cover" />
             </Pressable>
           </View>
           <TextInput
@@ -137,7 +150,7 @@ export default function Capture() {
         />
         {backUri && (
           <View style={styles.inset}>
-            <Image source={{ uri: backUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+            <Image source={imageSource(backUri)} style={StyleSheet.absoluteFill} contentFit="cover" />
           </View>
         )}
         {stage === 'front' && (
@@ -152,6 +165,7 @@ export default function Capture() {
         <Pressable onPress={shoot} disabled={!ready || stage !== 'back'} style={styles.shutter}>
           <View style={styles.shutterInner} />
         </Pressable>
+        {demoButton}
       </View>
     </SafeAreaView>
   );
@@ -198,4 +212,5 @@ const styles = StyleSheet.create({
   shutterInner: { width: 62, height: 62, borderRadius: 31, backgroundColor: '#fff' },
   caption: { color: '#fff', fontSize: 16, paddingHorizontal: 20, paddingVertical: 14 },
   row: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
+  demoBtn: { marginTop: 14, borderColor: '#444' },
 });

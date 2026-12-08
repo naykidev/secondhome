@@ -5,8 +5,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PostCard } from '@/components/PostCard';
 import { Button, Muted } from '@/components/ui';
-import { getFeed, getLatestMoment, getMyCircles, getStreak, type CircleWithMembers } from '@/lib/api';
+import { getFeed, getLatestMoment, getMyCircles, getStreak, resetDemo, type CircleWithMembers } from '@/lib/api';
 import { registerForPush } from '@/lib/notifications';
+import { isDemo } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { APP_NAME, colors, radius } from '@/lib/theme';
 import type { Moment, Post } from '@/lib/types';
@@ -85,6 +86,18 @@ export default function Today() {
         </View>
       </View>
 
+      {isDemo && (
+        <Pressable
+          style={styles.demo}
+          onPress={() => {
+            resetDemo();
+            load();
+          }}
+        >
+          <Text style={styles.demoText}>Demo with a sample family · tap to restart</Text>
+        </Pressable>
+      )}
+
       {circles.length > 1 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chips} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
           <Chip label="Everyone" on={filter === 'all'} onPress={() => setFilter('all')} />
@@ -162,6 +175,8 @@ function Panel({ title, body, children }: { title: string; body: string; childre
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
+  demo: { marginHorizontal: 16, marginBottom: 8, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.night, alignItems: 'center' },
+  demoText: { color: colors.glow, fontWeight: '700', fontSize: 12 },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10 },
   logo: { fontSize: 24, fontWeight: '900', color: colors.night, letterSpacing: -0.5 },
   topRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -169,7 +184,7 @@ const styles = StyleSheet.create({
   streakText: { fontWeight: '800', color: colors.accent },
   circleBtn: { backgroundColor: colors.night, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 },
   circleBtnText: { color: '#fff', fontWeight: '700' },
-  chips: { flexGrow: 0, marginBottom: 4 },
+  chips: { flexGrow: 0, flexShrink: 0, marginBottom: 4 },
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   chipText: { fontWeight: '700', color: colors.ink },

@@ -1,25 +1,13 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SessionProvider, useSession } from '@/lib/session';
-import { isConfigured } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
 
 function RootNavigator() {
   const { loading, session, profile } = useSession();
-
-  if (!isConfigured) {
-    return (
-      <View style={styles.center}>
-        <Text style={styles.title}>Almost there</Text>
-        <Text style={styles.body}>
-          Copy .env.example to .env and add your Supabase URL and anon key, then restart Expo.
-        </Text>
-      </View>
-    );
-  }
 
   if (loading) {
     return (
@@ -62,6 +50,4 @@ export default function RootLayout() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: colors.bg },
-  title: { fontSize: 22, fontWeight: '700', color: colors.ink, marginBottom: 8 },
-  body: { fontSize: 15, color: colors.muted, textAlign: 'center' },
 });

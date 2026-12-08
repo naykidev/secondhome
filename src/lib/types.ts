@@ -36,6 +36,6 @@ export type Post = {
   created_at: string;
   author: Pick<Profile, 'id' | 'display_name' | 'role'>;
   reactions: Reaction[];
-  backUrl?: string;
-  frontUrl?: string;
+  backUrl?: string | number;
+  frontUrl?: string | number;
 };

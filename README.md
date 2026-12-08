@@ -89,3 +89,9 @@ supabase/           SQL schema + RLS, daily-moment edge function
 - Per-family time window (e.g. quiet hours during class or sleep)
 - Moderation and report/block before a public launch
 - App icon and splash screen for the final name
+
+## Demo mode
+
+With no Supabase keys in `.env`, the app runs on a built-in sample family (you're a parent with two
+kids, Jordan and Maya, plus Mom). The camera screen offers "Use sample photos" so you can try the whole
+flow in a browser: `npx expo start --web`.

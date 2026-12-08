@@ -44,9 +44,9 @@ export function PostCard({ post, myId }: { post: Post; myId: string }) {
       </View>
 
       <View style={styles.photo}>
-        <Image source={{ uri: big }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+        <Image source={imageSource(big)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
         <Pressable onPress={() => setSwap((s) => !s)} style={styles.inset}>
-          <Image source={{ uri: small }} style={StyleSheet.absoluteFill} contentFit="cover" />
+          <Image source={imageSource(small)} style={StyleSheet.absoluteFill} contentFit="cover" />
         </Pressable>
       </View>
 
@@ -66,6 +66,11 @@ export function PostCard({ post, myId }: { post: Post; myId: string }) {
       </View>
     </View>
   );
+}
+
+/** Accepts a remote URL, a local file URI, or a bundled image (demo mode). */
+export function imageSource(src?: string | number) {
+  return typeof src === 'number' ? src : { uri: src };
 }
 
 const styles = StyleSheet.create({

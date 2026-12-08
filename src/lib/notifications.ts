@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { savePushToken } from './api';
+import { isDemo } from './supabase';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -15,6 +16,7 @@ Notifications.setNotificationHandler({
 
 /** Ask for permission and store the Expo push token so the daily prompt can reach this phone. */
 export async function registerForPush(): Promise<string | null> {
+  if (isDemo || Platform.OS === 'web') return null;
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('moment', {
       name: 'Daily moment',

@@ -1,8 +1,8 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
-import { getMyProfile } from './api';
-import { supabase } from './supabase';
+import { getMyProfile, resetDemo } from './api';
+import { isDemo, supabase } from './supabase';
 import type { Profile } from './types';
 
 type SessionState = {
@@ -29,6 +29,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (isDemo) {
+      // Demo: pretend we're signed in as the sample parent.
+      setSession({ user: { id: 'demo-you' } } as Session);
+      refreshProfile().then(() => setLoading(false));
+      return;
+    }
     supabase.auth.getSession().then(async ({ data }) => {
       setSession(data.session);
       if (data.session) await refreshProfile();
@@ -43,8 +49,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [refreshProfile]);
 
   const signOut = useCallback(async () => {
+    if (isDemo) {
+      resetDemo();
+      await refreshProfile();
+      return;
+    }
     await supabase.auth.signOut();
-  }, []);
+  }, [refreshProfile]);
 
   return (
     <SessionContext.Provider value={{ loading, session, profile, refreshProfile, signOut }}>
