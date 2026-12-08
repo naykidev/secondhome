@@ -30,7 +30,13 @@ function randomFireTime(day: string): Date {
   return new Date(midnightUtc.getTime() + (minutes - offset) * 60000);
 }
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  // Only the scheduled job may run this: it sends a shared secret header.
+  const secret = Deno.env.get('CRON_SECRET');
+  if (!secret || req.headers.get('x-cron-secret') !== secret) {
+    return new Response('Forbidden', { status: 403 });
+  }
+
   const now = new Date();
   const today = localDate(now);
 
@@ -62,13 +68,13 @@ Deno.serve(async () => {
     .select();
   if (!claimed?.length) return Response.json({ today, sent: 0 });
 
-  const { data: profiles } = await supabase
-    .from('profiles')
+  const { data: devices } = await supabase
+    .from('devices')
     .select('expo_push_token')
-    .not('expo_push_token', 'is', null);
+    .is('disabled_at', null);
 
-  const messages = (profiles ?? []).map((p) => ({
-    to: p.expo_push_token,
+  const messages = (devices ?? []).map((d) => ({
+    to: d.expo_push_token,
     title: "💡 It's time to share your moment",
     body: 'You have 2 minutes to snap a photo for your family.',
     sound: 'default',

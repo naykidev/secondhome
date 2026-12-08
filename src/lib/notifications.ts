@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { savePushToken } from './api';
@@ -20,7 +21,7 @@ export async function registerForPush(): Promise<string | null> {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('moment', {
       name: 'Daily moment',
-      importance: Notifications.AndroidImportance.MAX,
+      importance: AndroidImportance.MAX,
     });
   }
 

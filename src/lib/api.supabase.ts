@@ -1,7 +1,19 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { Platform } from 'react-native';
 
 import { supabase } from './supabase';
-import type { Circle, Emoji, Moment, Post, Profile, Role } from './types';
+import type {
+  Circle,
+  Emoji,
+  Invite,
+  JoinResult,
+  MemberRole,
+  MemberStatus,
+  Moment,
+  Post,
+  Profile,
+  Role,
+} from './types';
 
 const BUCKET = 'moments';
 
@@ -11,7 +23,17 @@ async function userId(): Promise<string> {
   return data.user.id;
 }
 
-// ---------- Profile ----------
+/** Turns an edge function failure into the message the function sent. */
+async function functionError(error: unknown): Promise<Error> {
+  const context = (error as { context?: Response }).context;
+  if (context && typeof context.json === 'function') {
+    const body = await context.json().catch(() => null);
+    if (body?.error) return new Error(body.error);
+  }
+  return error instanceof Error ? error : new Error('Something went wrong');
+}
+
+// ---------- Profile & devices ----------
 export async function getMyProfile(): Promise<Profile | null> {
   const id = await userId();
   const { data, error } = await supabase.from('profiles').select('*').eq('id', id).maybeSingle();
@@ -21,32 +43,56 @@ export async function getMyProfile(): Promise<Profile | null> {
 
 export async function saveProfile(display_name: string, role: Role): Promise<Profile> {
   const id = await userId();
-  const { data, error } = await supabase
-    .from('profiles')
-    .upsert({ id, display_name, role })
-    .select()
-    .single();
+  const { data, error } = await supabase.from('profiles').upsert({ id, display_name, role }).select().single();
   if (error) throw error;
   return data;
 }
 
+/** Push tokens live in a private devices table; nobody else can read them. */
 export async function savePushToken(token: string) {
-  const id = await userId();
-  await supabase.from('profiles').update({ expo_push_token: token }).eq('id', id);
+  await supabase.rpc('register_device', { token, device_platform: Platform.OS });
+}
+
+export async function deleteAccount(): Promise<void> {
+  const { error } = await supabase.functions.invoke('delete-account', { method: 'POST' });
+  if (error) throw await functionError(error);
+  await supabase.auth.signOut();
 }
 
 // ---------- Circles ----------
+type MemberRow = {
+  user_id: string;
+  role: MemberRole;
+  status: MemberStatus;
+  profile: Pick<Profile, 'id' | 'display_name' | 'role'> | null;
+};
+
 export type CircleWithMembers = Circle & {
-  members: { user_id: string; profile: Pick<Profile, 'id' | 'display_name' | 'role'> | null }[];
+  /** Approved members, you included. */
+  members: MemberRow[];
+  /** Join requests waiting for approval (only filled in for owners and admins). */
+  pending: MemberRow[];
+  myRole: MemberRole | null;
+  myStatus: MemberStatus | null;
 };
 
 export async function getMyCircles(): Promise<CircleWithMembers[]> {
+  const me = await userId();
   const { data, error } = await supabase
     .from('circles')
-    .select('*, members:circle_members(user_id, profile:profiles(id, display_name, role))')
+    .select('id, name, owner_id, rows:circle_members(user_id, role, status, profile:profiles(id, display_name, role))')
     .order('created_at');
   if (error) throw error;
-  return (data ?? []) as unknown as CircleWithMembers[];
+  return ((data ?? []) as unknown as (Circle & { rows: MemberRow[] })[]).map(({ rows, ...c }) => {
+    const mine = rows.find((r) => r.user_id === me);
+    return {
+      ...c,
+      members: rows.filter((r) => r.status === 'active'),
+      pending: rows.filter((r) => r.status === 'pending' && r.user_id !== me),
+      myRole: mine?.role ?? null,
+      myStatus: mine?.status ?? null,
+    };
+  });
 }
 
 export async function createCircle(name: string): Promise<Circle> {
@@ -55,10 +101,27 @@ export async function createCircle(name: string): Promise<Circle> {
   return data as Circle;
 }
 
-export async function joinCircle(code: string): Promise<Circle> {
-  const { data, error } = await supabase.rpc('join_circle', { code });
+/** Makes a new invitation: an 8-character code (and a link token) valid for 7 days. */
+export async function createInvite(circleId: string): Promise<Invite> {
+  const { data, error } = await supabase.rpc('create_invitation', { target_circle: circleId }).single();
   if (error) throw error;
-  return data as Circle;
+  return data as Invite;
+}
+
+/** Asks to join. The circle's owner or an admin has to approve the request. */
+export async function joinCircle(code: string): Promise<JoinResult> {
+  const { data, error } = await supabase.rpc('redeem_invitation', { code_or_token: code }).single();
+  if (error) throw error;
+  return data as JoinResult;
+}
+
+export async function respondToRequest(circleId: string, requesterId: string, approve: boolean) {
+  const { error } = await supabase.rpc('respond_to_request', {
+    target_circle: circleId,
+    requester: requesterId,
+    approve,
+  });
+  if (error) throw error;
 }
 
 export async function leaveCircle(circleId: string) {
@@ -80,67 +143,68 @@ export async function getLatestMoment(): Promise<Moment | null> {
 }
 
 // ---------- Posts ----------
-export async function getMyPost(momentDate: string): Promise<Post | null> {
-  const id = await userId();
-  const posts = await getFeed(momentDate);
-  return posts.find((p) => p.user_id === id) ?? null;
-}
+type PostRow = Omit<Post, 'backUrl' | 'frontUrl'> & { photos: { kind: 'back' | 'front'; storage_path: string }[] };
 
-/** Posts the signed-in user can see for a day. RLS hides everyone else's until you post. */
-export async function getFeed(momentDate: string, onlyUserIds?: string[]): Promise<Post[]> {
-  let query = supabase
+/** Published posts the signed-in user can see for a day. The database hides family posts until you post. */
+export async function getFeed(momentDate: string): Promise<Post[]> {
+  const { data, error } = await supabase
     .from('posts')
-    .select('*, author:profiles(id, display_name, role), reactions(post_id, user_id, emoji)')
+    .select(
+      'id, user_id, moment_date, caption, is_late, created_at, author:profiles(id, display_name, role), reactions(post_id, user_id, emoji), photos(kind, storage_path)',
+    )
     .eq('moment_date', momentDate)
+    .eq('status', 'published')
     .order('created_at', { ascending: false });
-  if (onlyUserIds) query = query.in('user_id', onlyUserIds);
-
-  const { data, error } = await query;
   if (error) throw error;
-  const posts = (data ?? []) as unknown as Post[];
-  if (!posts.length) return posts;
+  const rows = (data ?? []) as unknown as PostRow[];
+  if (!rows.length) return [];
 
-  const paths = posts.flatMap((p) => [p.back_path, p.front_path]);
-  const { data: signed } = await supabase.storage.from(BUCKET).createSignedUrls(paths, 60 * 60);
+  const paths = rows.flatMap((p) => p.photos.map((ph) => ph.storage_path));
+  const { data: signed } = await supabase.storage.from(BUCKET).createSignedUrls(paths, 10 * 60);
   const urlFor = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
-  return posts.map((p) => ({ ...p, backUrl: urlFor.get(p.back_path) ?? undefined, frontUrl: urlFor.get(p.front_path) ?? undefined }));
+  return rows.map(({ photos, ...p }) => ({
+    ...p,
+    backUrl: urlFor.get(photos.find((ph) => ph.kind === 'back')?.storage_path ?? '') ?? undefined,
+    frontUrl: urlFor.get(photos.find((ph) => ph.kind === 'front')?.storage_path ?? '') ?? undefined,
+  }));
 }
 
+/** Resizes and re-encodes the photo, which also drops EXIF data such as GPS location. */
 async function compress(uri: string): Promise<ArrayBuffer> {
-  const context = ImageManipulator.manipulate(uri).resize({ width: 1080 });
+  const context = ImageManipulator.manipulate(uri).resize({ width: 1440 });
   const image = await context.renderAsync();
   const result = await image.saveAsync({ compress: 0.75, format: SaveFormat.JPEG });
   const res = await fetch(result.uri);
   return res.arrayBuffer();
 }
 
+/**
+ * Posting runs in three steps, each checked on the server:
+ * start_post (eligibility, today's paths) → upload into the draft → finish-post (file checks, publish).
+ */
 export async function postMoment(params: {
   momentDate: string;
   backUri: string | number;
   frontUri: string | number;
   caption?: string;
 }): Promise<void> {
-  const id = await userId();
   if (typeof params.backUri !== 'string' || typeof params.frontUri !== 'string') throw new Error('Take a photo first');
-  const { backUri, frontUri } = params;
-  const backPath = `${id}/${params.momentDate}-back.jpg`;
-  const frontPath = `${id}/${params.momentDate}-front.jpg`;
+  const [back, front] = await Promise.all([compress(params.backUri), compress(params.frontUri)]);
 
-  const [back, front] = await Promise.all([compress(backUri), compress(frontUri)]);
+  const { data: draft, error: startError } = await supabase
+    .rpc('start_post', { post_caption: params.caption?.trim() || null })
+    .single();
+  if (startError) throw startError;
+  const { post_id, back_path, front_path } = draft as { post_id: string; back_path: string; front_path: string };
+
   const upload = (path: string, body: ArrayBuffer) =>
-    supabase.storage.from(BUCKET).upload(path, body, { contentType: 'image/jpeg', upsert: true });
-  const results = await Promise.all([upload(backPath, back), upload(frontPath, front)]);
+    supabase.storage.from(BUCKET).upload(path, body, { contentType: 'image/jpeg', upsert: false });
+  const results = await Promise.all([upload(back_path, back), upload(front_path, front)]);
   const failed = results.find((r) => r.error);
   if (failed?.error) throw failed.error;
 
-  const { error } = await supabase.from('posts').insert({
-    user_id: id,
-    moment_date: params.momentDate,
-    back_path: backPath,
-    front_path: frontPath,
-    caption: params.caption?.trim() || null,
-  });
-  if (error) throw error;
+  const { error } = await supabase.functions.invoke('finish-post', { body: { post_id } });
+  if (error) throw await functionError(error);
 }
 
 // ---------- Reactions & streaks ----------

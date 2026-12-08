@@ -5,15 +5,19 @@ export type Profile = {
   display_name: string;
   role: Role;
   timezone: string;
-  expo_push_token: string | null;
 };
 
 export type Circle = {
   id: string;
   name: string;
-  student_id: string;
-  invite_code: string;
+  owner_id: string;
 };
+
+export type MemberRole = 'owner' | 'admin' | 'member';
+export type MemberStatus = 'pending' | 'active' | 'removed';
+
+export type Invite = { code: string; token: string; expires_at: string };
+export type JoinResult = { circle_id: string | null; circle_name: string | null; status: 'pending' | 'active' | 'invalid' };
 
 export type Moment = {
   moment_date: string;
@@ -29,8 +33,6 @@ export type Post = {
   id: string;
   user_id: string;
   moment_date: string;
-  back_path: string;
-  front_path: string;
   caption: string | null;
   is_late: boolean;
   created_at: string;

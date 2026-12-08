@@ -6,8 +6,12 @@ const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
 
 export const isConfigured = Boolean(url && anonKey);
-/** With no Supabase keys the app runs on sample data so it can be tried right away. */
-export const isDemo = !isConfigured;
+/**
+ * Demo mode (a built-in sample family, no backend) runs only when it is asked for with
+ * EXPO_PUBLIC_DEMO=1. Missing keys without that flag is a setup error, never a silent demo.
+ */
+export const isDemo = process.env.EXPO_PUBLIC_DEMO === '1';
+export const configError = !isDemo && !isConfigured;
 
 export const supabase = createClient(url || 'https://placeholder.supabase.co', anonKey || 'placeholder', {
   auth: {

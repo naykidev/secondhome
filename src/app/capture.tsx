@@ -172,7 +172,7 @@ export default function Capture() {
 }
 
 function useCountdown(firesAt?: string) {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);

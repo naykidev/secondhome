@@ -22,13 +22,15 @@ export default function Today() {
   const [streak, setStreak] = useState(0);
   const [filter, setFilter] = useState<string | 'all'>('all');
   const [refreshing, setRefreshing] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
 
   const load = useCallback(async () => {
     const [m, c, s] = await Promise.all([getLatestMoment(), getMyCircles(), getStreak(myId)]);
     setMoment(m);
-    setCircles(c);
+    setCircles(c.filter((x) => x.myStatus === 'active'));
     setStreak(s);
     setPosts(m ? await getFeed(m.moment_date) : []);
+    setNow(Date.now());
   }, [myId]);
 
   useFocusEffect(
@@ -48,7 +50,7 @@ export default function Today() {
   }
 
   const myPost = posts.find((p) => p.user_id === myId);
-  const fired = moment ? new Date(moment.fires_at).getTime() <= Date.now() : false;
+  const fired = moment ? new Date(moment.fires_at).getTime() <= now : false;
 
   const visible = useMemo(() => {
     if (filter === 'all') return posts;
@@ -142,7 +144,9 @@ export default function Today() {
               </View>
             </Panel>
           ) : visible.length <= 1 ? (
-            <Muted style={{ textAlign: 'center', marginBottom: 16 }}>You're first today. Your family will see it when they post.</Muted>
+            <Muted style={{ textAlign: 'center', marginBottom: 16 }}>
+              {"You're first today. Your family will see it when they post."}
+            </Muted>
           ) : undefined
         }
       />

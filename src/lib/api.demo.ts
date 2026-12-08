@@ -1,7 +1,7 @@
 // In-memory sample family used when no Supabase keys are set, so the app can be tried right away.
 // "You" are a parent with two kids in college: Jordan and Maya. Mom is in both circles.
 import { demoImages as img } from './demoImages';
-import type { Circle, Emoji, Moment, Post, Profile, Reaction, Role } from './types';
+import type { Circle, Emoji, Invite, JoinResult, MemberRole, MemberStatus, Moment, Post, Profile, Reaction, Role } from './types';
 
 
 
@@ -16,17 +16,23 @@ const people: Record<string, Person> = {
   mom: { id: 'mom', display_name: 'Mom', role: 'parent' },
 };
 
+type MemberRow = { user_id: string; role: MemberRole; status: MemberStatus; profile: Person | null };
 export type CircleWithMembers = Circle & {
-  members: { user_id: string; profile: Person | null }[];
+  members: MemberRow[];
+  pending: MemberRow[];
+  myRole: MemberRole | null;
+  myStatus: MemberStatus | null;
 };
 
-function makeCircle(id: string, name: string, student: string, code: string, members: string[]): CircleWithMembers {
+function makeCircle(id: string, name: string, owner: string, members: string[]): CircleWithMembers {
   return {
     id,
     name,
-    student_id: student,
-    invite_code: code,
-    members: members.map((m) => ({ user_id: m, profile: people[m] })),
+    owner_id: owner,
+    members: members.map((m) => ({ user_id: m, role: m === owner ? 'owner' : 'member', status: 'active', profile: people[m] })),
+    pending: [],
+    myRole: owner === ME ? 'owner' : 'member',
+    myStatus: 'active',
   };
 }
 
@@ -52,8 +58,6 @@ function fresh() {
     id,
     user_id: user,
     moment_date: date,
-    back_path: '',
-    front_path: '',
     caption,
     is_late: late,
     created_at: created,
@@ -64,11 +68,11 @@ function fresh() {
   });
 
   return {
-    profile: { id: ME, display_name: 'You', role: 'parent' as Role, timezone: 'America/Chicago', expo_push_token: null } as Profile,
+    profile: { id: ME, display_name: 'You', role: 'parent' as Role, timezone: 'America/Chicago' } as Profile,
     moment: { moment_date: date, fires_at: firesAt } as Moment,
     circles: [
-      makeCircle('c-jordan', "Jordan's circle", 'jordan', 'JRD4K2', [ME, 'jordan', 'mom']),
-      makeCircle('c-maya', "Maya's circle", 'maya', 'MYA7Q9', [ME, 'maya', 'mom']),
+      makeCircle('c-jordan', "Jordan's circle", 'jordan', [ME, 'jordan', 'mom']),
+      makeCircle('c-maya', "Maya's circle", 'maya', [ME, 'maya', 'mom']),
     ],
     posts: [
       post('p1', 'jordan', img.library, img.jordan, 'Midterm szn 📚', minutesAgo(0.5), [['mom', '❤️']]),
@@ -101,14 +105,24 @@ export async function getMyCircles(): Promise<CircleWithMembers[]> {
 }
 
 export async function createCircle(name: string): Promise<Circle> {
-  const c = makeCircle(`c-${Date.now()}`, name, ME, 'NEW123', [ME]);
+  const c = makeCircle(`c-${Date.now()}`, name, ME, [ME]);
   state.circles = [...state.circles, c];
   return c;
 }
 
-export async function joinCircle(code: string): Promise<Circle> {
+export async function joinCircle(_code: string): Promise<JoinResult> {
   await sleep();
-  throw new Error(`No circle uses the code ${code.toUpperCase()} in this demo. Try it with a real account.`);
+  return { circle_id: null, circle_name: null, status: 'invalid' };
+}
+
+export async function createInvite(_circleId: string): Promise<Invite> {
+  return { code: 'DEMO2K7Q', token: 'demo', expires_at: new Date(Date.now() + 7 * 864e5).toISOString() };
+}
+
+export async function respondToRequest(_circleId: string, _requesterId: string, _approve: boolean) {}
+
+export async function deleteAccount(): Promise<void> {
+  resetDemo();
 }
 
 export async function leaveCircle(circleId: string) {
@@ -139,8 +153,6 @@ export async function postMoment(params: {
     id: 'mine',
     user_id: ME,
     moment_date: params.momentDate,
-    back_path: '',
-    front_path: '',
     caption: params.caption?.trim() || null,
     is_late: late,
     created_at: new Date().toISOString(),

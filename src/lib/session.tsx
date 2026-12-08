@@ -17,7 +17,8 @@ const SessionContext = createContext<SessionState | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
-  const [session, setSession] = useState<Session | null>(null);
+  // Demo: pretend we're signed in as the sample parent.
+  const [session, setSession] = useState<Session | null>(isDemo ? ({ user: { id: 'demo-you' } } as Session) : null);
   const [profile, setProfile] = useState<Profile | null>(null);
 
   const refreshProfile = useCallback(async () => {
@@ -30,9 +31,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (isDemo) {
-      // Demo: pretend we're signed in as the sample parent.
-      setSession({ user: { id: 'demo-you' } } as Session);
-      refreshProfile().then(() => setLoading(false));
+      getMyProfile()
+        .then(setProfile)
+        .finally(() => setLoading(false));
       return;
     }
     supabase.auth.getSession().then(async ({ data }) => {
